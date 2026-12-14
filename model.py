@@ -246,8 +246,60 @@ def chunk_document(doc, max_tokens=40):
 
     return chunks
 
-# Step 2 - bm25_scores (not yet solved)
-# TODO: implement
+# Step 2 - bm25_scores
+def bm25_scores(chunks, query, k1=1.5, b=0.75):
+    if not chunks:
+        return []
+
+    query_terms = [t for t in tokenize(query) if t not in STOP]
+
+    if not query_terms:
+        return [0.0] * len(chunks)
+
+    documents = [
+        tokenize(chunk["path"] + " " + chunk["text"])
+        for chunk in chunks
+    ]
+
+    N = len(documents)
+    lengths = [len(doc) for doc in documents]
+    avg_length = sum(lengths) / N
+
+    df = {}
+    for doc in documents:
+        for term in set(doc):
+            df[term] = df.get(term, 0) + 1
+
+    scores = []
+
+    for doc, length in zip(documents, lengths):
+        tf = {}
+        for term in doc:
+            tf[term] = tf.get(term, 0) + 1
+
+        score = 0.0
+
+        for term in query_terms:
+            f = tf.get(term, 0)
+
+            if f == 0:
+                continue
+
+            dft = df[term]
+
+            idf = math.log(
+                1 + (N - dft + 0.5) / (dft + 0.5)
+            )
+
+            denominator = f + k1 * (
+                1 - b + b * length / avg_length
+            )
+
+            score += idf * (f * (k1 + 1)) / denominator
+
+        scores.append(float(score))
+
+    return scores
 
 # Step 3 - hybrid_search (not yet solved)
 # TODO: implement
